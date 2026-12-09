@@ -1,0 +1,25 @@
+{
+  "name": "measure-killer-mcp",
+  "version": "0.1.3",
+  "description": "MCP server that lets Claude run the Measure Killer command line on a Windows PC",
+  "type": "module",
+  "main": "server/index.js",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "test": "node server/test/smoke.mjs",
+    "manifest": "node server/test/gen-manifest.mjs .",
+    "pack": "npm run manifest && npx -y @anthropic-ai/mcpb@2 pack . measure-killer.mcpb"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Measure-Killer/claude"
+  }
+}

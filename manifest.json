@@ -1,0 +1,163 @@
+{
+  "manifest_version": "0.3",
+  "name": "measure-killer",
+  "display_name": "Measure Killer",
+  "version": "0.1.3",
+  "description": "Clean up Power BI semantic models and trace column lineage: find unused columns, measures and tables, broken DAX and visuals, best-practice violations and report usage in Power BI and Fabric. Runs Measure Killer on your Windows PC.",
+  "long_description": "Power BI model cleanup and column lineage for Claude. It lets Claude run Measure Killer on this PC: the unused columns, measures and tables of a model open in Power BI Desktop or in the Power BI service, the Clean your model suggestions, best-practice rules, broken DAX and visuals, column lineage, what uses an item, and report usage.\n\nRequires Measure Killer 3.0.3 or newer for Windows and a Measure Killer license saved on this PC (a trial license works). It works with your own access and only reads: nothing in Power BI is changed. Commands on the Power BI service open a sign-in window in your browser.\n\nWhat Measure Killer returns (names, DAX and M code) is sent to Claude.",
+  "author": {
+    "name": "Brunner BI GmbH",
+    "url": "https://measurekiller.com"
+  },
+  "icon": "icon.png",
+  "homepage": "https://measurekiller.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Measure-Killer/claude"
+  },
+  "documentation": "https://measurekiller.com/docs/getting-started/ai-and-the-cli",
+  "support": "https://measurekiller.com",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "MK_CLI_PATH": "${user_config.cli_path}",
+        "MK_OUTPUT_DIR": "${user_config.output_dir}",
+        "MK_DEVICE_CODE": "${user_config.device_code}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "mk_status",
+      "description": "Finds measurekiller-cli.exe on this PC, shows its version and checks the Measure Killer license with the license server (no sign-in): 'license_ok' says whether analyses can run."
+    },
+    {
+      "name": "license_activate",
+      "description": "Saves a Measure Killer license on this PC from a license.json file, which a company gets when it buys Measure Killer."
+    },
+    {
+      "name": "get_cli_guide",
+      "description": "The guide of the installed Measure Killer command line (Markdown)."
+    },
+    {
+      "name": "local_list_open_files",
+      "description": "Lists the files open in Power BI Desktop on this PC, with name and local server port."
+    },
+    {
+      "name": "local_analyze_open_file",
+      "description": "How much of a model open in Power BI Desktop is used (size and percent), its unused columns, measures and tables, the 'Clean your model' suggestions as a step-by-step guide, best-practice rules, broken DAX and visuals, item and column lineage and, on request, a clean TMDL copy."
+    },
+    {
+      "name": "service_list_workspaces",
+      "description": "Lists the workspaces the signed-in user can open, with ID, type and capacity SKU, at most 100 at a time: pass name_contains when the user named a workspace."
+    },
+    {
+      "name": "service_list_workspace_items",
+      "description": "Lists the semantic models, reports, paginated reports, dataflows, lakehouses, warehouses and Fabric SQL databases of one workspace, with IDs."
+    },
+    {
+      "name": "service_analyze_semantic_model",
+      "description": "How much of one semantic model in the Power BI service is used (size and percent), and its unused columns, measures and tables, counting every model and report built on it in every workspace."
+    },
+    {
+      "name": "service_check_report",
+      "description": "Checks the pages, visuals, filters and bookmarks of one report against Measure Killer's best-practice rules."
+    },
+    {
+      "name": "service_report_usage",
+      "description": "Opens, users, page views and average load time per report of one workspace, most opened first."
+    },
+    {
+      "name": "service_analyze_fabric_item",
+      "description": "Unused tables, views, queries and columns of one dataflow, lakehouse, warehouse or Fabric SQL database, counting every semantic model and dataflow that reads it, with their reports."
+    },
+    {
+      "name": "service_analyze_data_source",
+      "description": "Which tables and columns of a data source outside the tenant (SQL Server, PostgreSQL, Snowflake, Databricks, ...) the semantic models and dataflows of the named workspaces read, and whether the column they end in is used."
+    },
+    {
+      "name": "service_downstream_lineage",
+      "description": "Everything downstream of a semantic model, dataflow, lakehouse, warehouse or SQL database: every report, model, dataflow and Fabric item that uses it, on every level, in every workspace the user can open."
+    },
+    {
+      "name": "get_job",
+      "description": "Waits for a run that returned status 'running', up to wait_seconds, then returns its result or its progress."
+    },
+    {
+      "name": "cancel_job",
+      "description": "Stops a running Measure Killer command, for example when the user does not want to sign in."
+    },
+    {
+      "name": "service_sign_out",
+      "description": "Ends the sign-in the service_ tools share in this session, so the next service_ call opens the sign-in window again."
+    },
+    {
+      "name": "list_runs",
+      "description": "The latest result folders on this PC (run_id and the files in each)."
+    },
+    {
+      "name": "query_results",
+      "description": "Filters, sorts and pages one result file of a run (usage.json, best_practices.json, rules.json, broken_visuals.json, missing.json, lineage.json, ...)."
+    },
+    {
+      "name": "get_suggestions",
+      "description": "The suggestions of one kind from a run's suggestions.json, each with its steps and savings."
+    },
+    {
+      "name": "get_column_lineage",
+      "description": "The path of one column or measure from its source to every measure, model and visual that uses it, read from the column lineage a run saved (column_lineage.json)."
+    }
+  ],
+  "keywords": [
+    "power bi",
+    "power bi model cleanup",
+    "column lineage",
+    "data lineage",
+    "microsoft fabric",
+    "semantic model",
+    "dax",
+    "unused columns",
+    "unused measures",
+    "best practices",
+    "governance",
+    "tmdl",
+    "measure killer"
+  ],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "output_dir": {
+      "type": "directory",
+      "title": "Results folder",
+      "description": "Where Measure Killer saves its result files (JSON). Each run gets a folder of its own.",
+      "default": "${DOCUMENTS}/Measure Killer/Claude",
+      "required": false
+    },
+    "cli_path": {
+      "type": "file",
+      "title": "Path to measurekiller-cli.exe",
+      "description": "Leave empty: it is found through the MEASUREKILLER_CLI variable or the registry. Set it for a developer build or an unusual install.",
+      "required": false
+    },
+    "device_code": {
+      "type": "boolean",
+      "title": "Sign in with a device code",
+      "description": "Sign in to the Power BI service with a code on another device instead of a browser window on this PC.",
+      "default": false,
+      "required": false
+    }
+  }
+}

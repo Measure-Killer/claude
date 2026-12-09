@@ -1,0 +1,9 @@
+server/test/
+*.mcpb
+README.md
+HANDOFF.md
+LEARNINGS.md
+.gitignore
+.claude-plugin/
+.mcp.json
+package-lock.json

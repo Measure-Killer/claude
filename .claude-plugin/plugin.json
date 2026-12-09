@@ -1,0 +1,47 @@
+{
+  "name": "measure-killer",
+  "displayName": "Power BI Model Cleanup and Column Lineage",
+  "version": "0.1.3",
+  "description": "Clean up Power BI semantic models and trace column lineage: find unused columns, measures and tables, broken DAX and visuals, best-practice violations and report usage in Power BI and Fabric. Runs Measure Killer on your Windows PC.",
+  "author": {
+    "name": "Brunner BI GmbH",
+    "url": "https://measurekiller.com"
+  },
+  "license": "MIT",
+  "icon": "./icon.png",
+  "homepage": "https://measurekiller.com",
+  "repository": "https://github.com/Measure-Killer/claude",
+  "documentationUrl": "https://measurekiller.com/docs/getting-started/ai-and-the-cli",
+  "supportUrl": "https://measurekiller.com/contact",
+  "privacyPolicyUrl": "https://measurekiller.com/privacy-policy",
+  "keywords": ["power bi", "power bi model cleanup", "column lineage", "data lineage", "microsoft fabric", "semantic model", "dax", "unused columns", "unused measures", "best practices", "governance", "tmdl", "measure killer"],
+  "network": {
+    "hosts": [
+      "measurekillerlicense-hrbvcncabnddawb7.switzerlandnorth-01.azurewebsites.net",
+      "login.microsoftonline.com",
+      "api.powerbi.com",
+      "*.pbidedicated.windows.net",
+      "api.fabric.microsoft.com",
+      "*.datawarehouse.fabric.microsoft.com",
+      "onelake.dfs.fabric.microsoft.com"
+    ]
+  },
+  "userConfig": {
+    "output_dir": {
+      "type": "directory",
+      "title": "Results folder",
+      "description": "Where Measure Killer saves its result files (JSON). Each run gets a folder of its own. Leave empty for Documents\\Measure Killer\\Claude."
+    },
+    "cli_path": {
+      "type": "file",
+      "title": "Path to measurekiller-cli.exe",
+      "description": "Leave empty: it is found through the MEASUREKILLER_CLI variable or the registry. Set it for a developer build or an unusual install."
+    },
+    "device_code": {
+      "type": "boolean",
+      "title": "Sign in with a device code",
+      "description": "Sign in to the Power BI service with a code on another device instead of a browser window on this PC.",
+      "default": false
+    }
+  }
+}
