@@ -3,6 +3,11 @@ import { spawn, execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { setting } from "./settings.js";
+import { TRIAL_URL, LICENSE_STEPS_URL } from "./links.js";
+
+// Measure Killer is a Python program: its output is read as UTF-8. Every run inherits this from the server.
+process.env.PYTHONIOENCODING = "utf-8";
 
 // Registry places every Measure Killer installer writes its folder to (see the CLI guide, "Where the program is").
 const REGISTRY_PLACES = [
@@ -32,7 +37,7 @@ export async function findCli() {
   if (cachedExe && existsSync(cachedExe.exe)) return cachedExe;
   const tried = [];
   const candidates = [
-    { exe: process.env.MK_CLI_PATH, source: "the 'Path to measurekiller-cli.exe' setting" },
+    { exe: setting("CLI_PATH"), source: "the 'Path to measurekiller-cli.exe' setting" },
     { exe: process.env.MEASUREKILLER_CLI, source: "the MEASUREKILLER_CLI variable" },
   ];
   for (const c of candidates) {
@@ -51,9 +56,10 @@ export async function findCli() {
     }
     // The default folders of the installers. reg.exe answers in the console code page, so a folder
     // with letters outside ASCII (a user name with an umlaut, for the portable install) can come back garbled above.
+    const programFiles = process.env.ProgramFiles; // the 32-bit folder has the same name with " (x86)"
     const defaults = [
-      [process.env["ProgramFiles(x86)"], "Measure Killer"],
-      [process.env.ProgramFiles, "Measure Killer"],
+      [programFiles && `${programFiles} (x86)`, "Measure Killer"],
+      [programFiles, "Measure Killer"],
       [process.env.LOCALAPPDATA, path.join("Programs", "Measure Killer")],
     ];
     for (const [base, sub] of defaults) {
@@ -70,8 +76,6 @@ export async function findCli() {
 // What Claude is told when no license is saved. The trial comes first; the license file is for a company
 // that has already bought. A trial arrives as a license key and a signature in an
 // e-mail, not as a file, and neither may pass through the chat.
-export const TRIAL_URL = "https://measurekiller.com/trial";
-export const LICENSE_STEPS_URL = "https://measurekiller.com/docs/reference/license-keys";
 export const NO_LICENSE = [
   "No Measure Killer license is saved on this PC, or the license server did not accept it. No analysis runs without one: the free version of Measure Killer is not enough for these tools.",
   "Say that to the user in one or two sentences, then give these ways, the first as the main one.",
@@ -99,7 +103,7 @@ const ATTENTION = [
 ];
 const PROGRESS = /^(Loading|Fetching|Analy[sz]ing|Analy[sz]ed|Checking the license|Reading|Scanning|Writing|Signed in as|Saved)\b/i;
 
-// A stand-in CLI written in Node (test/fake-cli.mjs) is started through node. On Windows a script
+// A stand-in CLI written in Node (the tests use one) is started through node. On Windows a script
 // file cannot be spawned directly (spawn EFTYPE), on macOS and Linux its first line does that.
 function launch(exe, args) {
   return /\.[cm]?js$/i.test(exe) ? [process.execPath, [exe, ...args]] : [exe, args];
@@ -147,7 +151,6 @@ function runProcess(job, exe, onLine) {
   const child = spawn(...launch(exe, job.args), {
     cwd: job.runDir || undefined,
     windowsHide: process.env.MK_SHOW_CONSOLE !== "true",
-    env: { ...process.env, PYTHONIOENCODING: "utf-8" },
   });
   job.child = child;
   child.stdout.setEncoding("utf8");
@@ -278,7 +281,6 @@ function requestedFiles(args) {
 function openShell(exe) {
   const child = spawn(...launch(exe, ["shell"]), {
     windowsHide: process.env.MK_SHOW_CONSOLE !== "true",
-    env: { ...process.env, PYTHONIOENCODING: "utf-8" },
   });
   const sh = { child, out: "", closed: false, exitCode: null, current: null, onOut: null, onErrLine: null, idle: null, commands: 0, spawnError: null };
   child.stdout.setEncoding("utf8");
@@ -471,7 +473,7 @@ export function runOnce(exe, args, timeoutMs = 120_000) {
   return new Promise((resolve) => {
     execFile(
       ...launch(exe, args),
-      { windowsHide: true, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+      { windowsHide: true, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, encoding: "utf8" },
       (err, stdout, stderr) => {
         const code = err ? (typeof err.code === "number" ? err.code : -1) : 0;
         resolve({ code, stdout: (stdout || "").replace(/\r\n/g, "\n"), stderr: (stderr || "").replace(/\r\n/g, "\n"), error: err && typeof err.code !== "number" ? err.message : null });

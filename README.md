@@ -128,15 +128,13 @@ All three are optional.
 
 The plugin is under the [MIT License](LICENSE). That covers the code in this repository only. Measure Killer itself, which the plugin starts, is a separate product with its own license, and the plugin does not work without it. "Measure Killer" is a name of Brunner BI GmbH. Power BI and Microsoft Fabric are trademarks of Microsoft; this plugin is not affiliated with or endorsed by Microsoft.
 
-## Develop and test
+## Develop
 
 ```powershell
 npm ci
-npm test                              # every tool against server/test/fake-cli.mjs (made-up data in the CLI's formats), plus the packaging checks
-node server/test/call.mjs mk_status   # one tool against the real CLI on a Windows PC
+node server/index.js                  # the server, on standard input and output
 claude plugin validate .              # the plugin and its marketplace file
 claude --plugin-dir . -p "Check my access with Measure Killer"   # load the plugin for one session
-npm run pack                          # regenerates manifest.json and builds measure-killer.mcpb (the signed build is on the downloads branch)
 ```
 
-Two packagings share the same `server/` code: the plugin (`.claude-plugin/plugin.json`, `.mcp.json`) for Claude Code and Cowork, and the `.mcpb` (`manifest.json`) for Claude Desktop chat. `package.json` holds the one version number, and `npm test` checks that the three files agree.
+This repository holds the plugin for Claude Code and Cowork: `.claude-plugin/plugin.json`, `.mcp.json` and the server in `server/`. The Claude Desktop extension on the `downloads` branch is built from the same server code and carries the same version number.

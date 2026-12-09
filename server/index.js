@@ -7,14 +7,16 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { findCli, startJob, startShellJob, endSignIn, waitForJob, getJob, cancelJob, runOnce, EXIT_MEANING, TRIAL_URL } from "./lib/cli.js";
+import { setting } from "./lib/settings.js";
+import { TRIAL_URL } from "./lib/links.js";
+import { findCli, startJob, startShellJob, endSignIn, waitForJob, getJob, cancelJob, runOnce, EXIT_MEANING } from "./lib/cli.js";
 import {
   outputRoot, newRunDir, runDirOf, listRuns, listFiles, readJson,
   summarizeUsage, summarizeMissing, summarizeRules, summarizeSuggestions, summarizeBrokenDax,
   summarizeColumnLineage, notableLines, queryRows, pick, usedShare, usedBy, usedObjects, writeUnusedCsv, plainSuggestion, columnLineageOf,
 } from "./lib/results.js";
 
-// One version for the plugin, the .mcpb and the server: the one in package.json (test/smoke.mjs checks that they agree).
+// One version for the plugin, the .mcpb and the server: the one in package.json (the tests check that they agree).
 let VERSION = "0.0.0";
 try {
   VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -22,7 +24,7 @@ try {
   // package.json left out of a bundle: the version is only a label.
 }
 const WAIT_MS = Math.min(Number(process.env.MK_WAIT_SECONDS || 40), 55) * 1000;
-const DEVICE_CODE = process.env.MK_SIGN_IN === "device_code" || process.env.MK_DEVICE_CODE === "true";
+const DEVICE_CODE = process.env.MK_SIGN_IN === "device_code" || setting("DEVICE_CODE") === "true";
 // One sign-in for all service_ tools of a session: they run in one 'shell' of the CLI, which keeps the sign-in in its memory.
 // MK_ONE_SIGN_IN=false goes back to one CLI process, and one sign-in, per call.
 const ONE_SIGN_IN = process.env.MK_ONE_SIGN_IN !== "false";

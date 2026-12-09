@@ -3,6 +3,7 @@ import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSy
 import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
+import { setting } from "./settings.js";
 
 let documentsDir;
 /**
@@ -29,9 +30,9 @@ function documentsFolder() {
 let rootDir;
 export function outputRoot() {
   if (!rootDir) {
-    const set = process.env.MK_OUTPUT_DIR;
+    const set = setting("OUTPUT_DIR");
     // path.resolve also turns the "/" of the manifest default into "\\" on Windows.
-    rootDir = set && !set.startsWith("${") ? path.resolve(set) : path.join(documentsFolder(), "Measure Killer", "Claude");
+    rootDir = set ? path.resolve(set) : path.join(documentsFolder(), "Measure Killer", "Claude");
   }
   mkdirSync(rootDir, { recursive: true });
   return rootDir;
