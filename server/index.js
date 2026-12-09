@@ -8,6 +8,7 @@ import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { setting } from "./lib/settings.js";
 import { TRIAL_URL } from "./lib/links.js";
+import { cliVersion, setCliVersion, workaroundApplies, tooOldFor, newerThanTested, TESTED_UP_TO } from "./lib/version.js";
 import { findCli, startJob, startShellJob, endSignIn, waitForJob, getJob, cancelJob, runOnce, EXIT_MEANING } from "./lib/cli.js";
 import {
   outputRoot, newRunDir, runDirOf, listRuns, listFiles, readJson,
@@ -35,7 +36,7 @@ const INSTRUCTIONS = `Measure Killer analyzes Power BI and Fabric: unused column
 Rules:
 - Before a tool whose name starts with service_ (anything in the Power BI service), tell the user that a sign-in window opens in their browser and that they must sign in. For a semantic model on a Premium or Fabric capacity a second sign-in window opens as well: a Microsoft window titled "Sign in to your account", outside the browser. The user signs in once: the service_ calls after the first one use the same sign-in, until service_sign_out, a cancelled run, or an hour without a call. The sign-in is kept in memory only, never in a file.
 - Prefer local_analyze_open_file when the file is open in Power BI Desktop: no sign-in. Always pass the report files that use the model (also the model's own .pbix/.pbip). Without them everything only a visual uses reads Unused.
-- A long run returns status "running" and a job_id: call get_job until it is done. If 'attention' lines appear (a sign-in, a device code), pass them to the user at once.
+- A long run returns status "running" and a job_id: call get_job until it is done. If 'attention' lines appear (a sign-in, a device code), pass them to the user at once. When an answer has 'tell_user_now', a sign-in window has just opened on the user's PC (or a device code waits): say that text to the user in your reply before any other call, then call get_job. The user may not connect the window with their request unless you say so.
 - Read 'missing' before you call anything safe to remove. A column or measure that only a missing or inaccessible report uses reads Unused. Never say something can be removed without saying which reports and models the result rests on.
 - Broken DAX is a bug of the model: report it before the unused objects.
 - How to report a finished analysis, in this order: (1) 'used_share': how much of the model or item is used, as a size and in percent. (2) Broken DAX, if any. (3) For a semantic model, 'guide': the suggestions of Measure Killer as numbered next steps, in their order. Removing what is unused is the first step, and the unused objects are its detail, not the headline. (4) Lineage, printed in the chat itself as an indented tree or a table, never as a file the user has to open: 'item_lineage' (what feeds the item and what is built on it), then 'column_lineage.tables' (source tables to model tables to report pages). (5) The offers in 'offer_next'. Item lineage and column lineage belong to every result: print what the answer has, and offer the rest. For the path of one column or measure use get_column_lineage on the run you already have: it needs no new analysis and no sign-in.
@@ -44,6 +45,7 @@ Rules:
 - Report usage details hold e-mail addresses: do not show them further than the user asked.
 - XMLA: a semantic model on a Premium or Fabric capacity is read through XMLA, which is the second sign-in window. There is no switch to skip it and none is needed: when that sign-in is cancelled or fails, and for every model in a Pro workspace, Measure Killer reads the model with the DAX INFO functions on its own, and the result is the same. Say so in one sentence, not as a problem. Only when the Power BI service refuses the INFO functions too ('info_functions_refused' in the answer) is the model not analyzed: the tenant is not enabled for them yet, and the user contacts Measure Killer (https://measurekiller.com/contact?topic=support#form) with their tenant ID to have it enabled.
 - A clean TMDL copy is the one thing that needs XMLA. Without it the guide still holds: the user does the steps by hand, and for the first step you give them the full list of what is unused ('unused_objects_file', or query_results on usage.json).
+- Versions: the connector and Measure Killer are released apart. mk_status gives the installed Measure Killer version, and a finished run names it ('measure_killer_version'). This connector was tested with Measure Killer ${TESTED_UP_TO}. When a tool says it needs a newer Measure Killer, tell the user to update it. When mk_status says the installed one is newer than tested, everything here still works; for a command these tools do not have, read get_cli_guide and say what the installed version offers rather than guess.
 - Exit code 4 means no license, and the free version of Measure Killer is not enough. Point the user to a free trial first: ${TRIAL_URL}. A trial comes as a license key and a signature by e-mail, which the user enters in the Measure Killer app (License > Enter your license). Only if their company may already have bought Measure Killer, offer the license.json file instead (upload in the app, or license_activate). Never ask for a key or a signature in the chat, and keep this answer short.
 - For anything these tools do not cover, get_cli_guide gives the full guide of the installed version.`;
 
@@ -131,11 +133,13 @@ function baseResult(job) {
     elapsed_seconds: Math.round(((job.endedAt || Date.now()) - job.startedAt) / 1000),
   };
   if (job.spawnError) res.spawn_error = job.spawnError;
+  if (cliVersion()) res.measure_killer_version = cliVersion().join(".");
   if (job.signInReused) res.sign_in = "The sign-in of this session was used again: no window opened.";
   // The CLI prints the whole exception of a failed XMLA connection, once per model and again as a warning: one short line each is enough.
-  const attention = [...new Set(job.attention.map(shortXmla))];
+  const xmlaLine = workaroundApplies("short_xmla_lines") ? shortXmla : (l) => l;
+  const attention = [...new Set(job.attention.map(xmlaLine))];
   if (attention.length) res.attention = attention;
-  notes.warnings = [...new Set(notes.warnings.map(shortXmla))].filter((w) => !attention.includes(w));
+  notes.warnings = [...new Set(notes.warnings.map(xmlaLine))].filter((w) => !attention.includes(w));
   const all = job.stderrLines.join("\n");
   const noXmla = [...new Set([...all.matchAll(/Could not open \[(.+?)\] in \[.+?\] through XMLA/g)].map((m) => m[1]))];
   if (noXmla.length)
@@ -197,8 +201,20 @@ function baseResult(job) {
 // The service commands that load semantic models: on a capacity they open the XMLA sign-in window, and print no line for it.
 const XMLA_COMMANDS = new Set(["model", "dataflow", "lakehouse", "warehouse", "sql-database", "datasource"]);
 
-async function run({ label, args, finalize, useRunDir = true, extra, service = false }) {
+// The version of the installed Measure Killer, read once per session beside the first run (mk_status reads it too).
+// A run does not wait for it, except for a tool that names a lowest version in TOOL_NEEDS.
+let versionRead;
+function readCliVersion(exe) {
+  if (cliVersion()) return Promise.resolve();
+  return (versionRead ??= runOnce(exe, ["--version"], 60_000).then((v) => void setCliVersion(v.stdout.trim() || v.stderr.trim())).catch(() => {}));
+}
+
+async function run({ label, args, finalize, useRunDir = true, extra, service = false, tool }) {
   const exe = await requireCli();
+  const version = readCliVersion(exe);
+  if (tool) await version;
+  const tooOld = tooOldFor(tool);
+  if (tooOld) return text({ error: tooOld, measure_killer_version: cliVersion().join(".") }, true);
   let runId, dir;
   if (useRunDir) ({ runId, dir } = newRunDir(label));
   const fullArgs = typeof args === "function" ? args(dir) : args;
@@ -211,7 +227,7 @@ async function run({ label, args, finalize, useRunDir = true, extra, service = f
     extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ++n, message: line.trim().slice(0, 200) } }).catch(() => {});
   };
   // A service run that hit the passing error of the Power BI service runs a second time, once.
-  const retryWhen = service && RETRY ? (j) => passingErrorLines(j.stderrLines).length > 0 : undefined;
+  const retryWhen = service && RETRY ? (j) => workaroundApplies("second_try") && passingErrorLines(j.stderrLines).length > 0 : undefined;
   const job = (service && ONE_SIGN_IN ? startShellJob : startJob)({ exe, args: fullArgs, label, runDir: dir, finalize, onLine, retryWhen });
   job.runId = runId;
   try {
@@ -221,11 +237,39 @@ async function run({ label, args, finalize, useRunDir = true, extra, service = f
   }
 }
 
+// A sign-in window opens while the tool call is still running, and the user sees nothing of the call. So a run
+// that waits for a sign-in answers at once, with a text for the user: they may not connect the window with
+// their request. The grace is for a sign-in that passes by itself (an account already signed in in the browser).
+const SIGN_IN_GRACE_MS = Number(process.env.MK_SIGN_IN_GRACE_SECONDS ?? 3) * 1000;
+const signInWaiting = (job, now = false) =>
+  Boolean(job.signIn && !job.signIn.done && !job.signIn.told && job.status !== "done" && (now || job.signIn.deviceCode || Date.now() - job.signIn.askedAt >= SIGN_IN_GRACE_MS));
+
+function signInText(job) {
+  const second = job.args[0] === "service" && XMLA_COMMANDS.has(job.args[1])
+    ? " If the semantic model is on a Premium or Fabric capacity, a second window titled 'Sign in to your account' opens after it, outside the browser and sometimes behind other windows: please sign in there as well."
+    : "";
+  if (job.signIn.deviceCode) return `${job.signIn.line} This sign-in belongs to your request: the analysis goes on by itself once you have entered the code and signed in.${second}`;
+  return `Measure Killer has just opened a sign-in window in your web browser. It belongs to this request: please sign in there with the account you use for Power BI. The analysis goes on by itself as soon as you have signed in.${second}`;
+}
+
+/** Waits for the end of a run, up to waitMs, or until it waits for a sign-in the user has not been told about. */
+async function waitForJobOrSignIn(job, waitMs) {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const left = end - Date.now();
+    if (await waitForJob(job, Math.max(0, Math.min(left, 250)))) return true;
+    if (left <= 250 || signInWaiting(job)) return false;
+  }
+}
+
 async function respond(job, waitMs) {
-  const finished = await waitForJob(job, waitMs);
+  const finished = await waitForJobOrSignIn(job, waitMs);
   if (!finished) {
+    const tell = signInWaiting(job, true) ? signInText(job) : undefined;
+    if (tell) job.signIn.told = true;
     return text({
       status: "running",
+      tell_user_now: tell,
       job_id: job.id,
       run_id: job.runId,
       elapsed_seconds: Math.round((Date.now() - job.startedAt) / 1000),
@@ -235,7 +279,9 @@ async function respond(job, waitMs) {
         job.args[0] === "service" && XMLA_COMMANDS.has(job.args[1])
           ? "If a model of this run is on a Premium or Fabric capacity, a second Microsoft sign-in window ('Sign in to your account', outside the browser) opens after the browser sign-in. It can sit behind other windows. The run waits there without a time limit and prints no line for it: ask the user to look for that window. If they close it instead, Measure Killer reads the model with the DAX INFO functions and the run goes on."
           : undefined,
-      next: "Call get_job with this job_id. Pass any 'attention' lines (sign-in, device code) to the user now.",
+      next: tell
+        ? "Say 'tell_user_now' to the user in your reply now, in their language and before any other call: the window has opened on their PC and they may not know it belongs to this request. Then call get_job with this job_id, which waits while they sign in."
+        : "Call get_job with this job_id. Pass any 'attention' lines (sign-in, device code) to the user now.",
     });
   }
   if (!job.result) {
@@ -397,6 +443,7 @@ server.registerTool(
     // The first start after an install can be slow enough to come back empty: ask once more.
     let v = await runOnce(found.exe, ["--version"], 60_000);
     if (!(v.stdout.trim() || v.stderr.trim())) v = await runOnce(found.exe, ["--version"], 120_000);
+    const version = setCliVersion(v.stdout.trim() || v.stderr.trim());
     const lic = await runOnce(found.exe, ["license", "check", "--json"], 90_000);
     let license;
     try { license = JSON.parse(lic.stdout); } catch { license = lic.stdout.trim() || undefined; }
@@ -405,7 +452,10 @@ server.registerTool(
       cli: found.exe,
       found_through: found.source,
       version: v.stdout.trim() || v.stderr.trim() || undefined,
-      version_note: v.stdout.trim() || v.stderr.trim() ? undefined : "The program did not print its version (it may still be starting for the first time). It is installed: the license check below ran.",
+      version_note: v.stdout.trim() || v.stderr.trim()
+        ? (version && (tooOldFor(undefined, version) || newerThanTested(version))) || undefined
+        : "The program did not print its version (it may still be starting for the first time). It is installed: the license check below ran.",
+      tested_with: `Measure Killer ${TESTED_UP_TO}`,
       license_ok: lic.code === 0,
       license_exit_code: lic.code,
       license,
@@ -908,8 +958,8 @@ server.registerTool(
       where: z.record(z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])).optional().describe('Exact matches, case-insensitive, e.g. {"is_used":"Unused","table":"Sales"} or {"type":["Column","Measure"]}.'),
       search: z.string().optional().describe("Substring in any text column."),
       unique_objects: z.boolean().optional(),
-      sort_by: z.string().optional().describe("Column, e.g. size."),
-      descending: z.boolean().optional(),
+      sort_by: z.string().optional().describe("Column, e.g. size. Ascending unless 'descending' is true."),
+      descending: z.boolean().optional().describe("true: largest or newest first. Default false: ascending."),
       columns: z.array(z.string()).optional().describe("Columns to return. Default: all non-empty."),
       limit: z.number().int().min(1).max(500).optional(),
       offset: z.number().int().min(0).optional(),
@@ -938,7 +988,7 @@ server.registerTool(
       const s = JSON.stringify(data);
       return text(s.length > 40_000 ? { note: "Large document, cut off. Use get_suggestions for suggestions.json.", start: s.slice(0, 40_000) } : data);
     }
-    return text(queryRows(data, { ...o, limit: o.limit || 50, offset: o.offset || 0, descending: o.descending ?? true }));
+    return text(queryRows(data, { ...o, limit: o.limit || 50, offset: o.offset || 0, descending: o.descending ?? false }));
   })
 );
 

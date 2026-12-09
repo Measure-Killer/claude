@@ -4,6 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import { setting } from "./settings.js";
+import { workaroundApplies } from "./version.js";
 
 let documentsDir;
 /**
@@ -264,7 +265,7 @@ export function summarizeRules(rows) {
 
 /** A suggestion text without the words that only mean something in the app ("Right click ...", "Expand to see ..."). */
 export function plainSuggestion(text) {
-  if (typeof text !== "string") return text;
+  if (typeof text !== "string" || !workaroundApplies("plain_suggestions")) return text;
   return text
     .replace(/\s*\((?:Right[- ]click|Expand)[^)]*\)/gi, "")
     .replace(/\s*(?:Right[- ]click|Expand) to [^.]*\./gi, "")
@@ -422,7 +423,7 @@ export function notableLines(stderrLines) {
 }
 
 /** Generic filter over an array result file. */
-export function queryRows(rows, { where = {}, search, unique_objects, sort_by, descending = true, columns, limit = 50, offset = 0 }) {
+export function queryRows(rows, { where = {}, search, unique_objects, sort_by, descending = false, columns, limit = 50, offset = 0 }) {
   let out = rows;
   if (unique_objects) out = uniqueObjects(out);
   // A column named in another case ("kind" for "Kind") still means that column. Rows can differ in

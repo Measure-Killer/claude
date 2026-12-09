@@ -101,6 +101,8 @@ const ATTENTION = [
   /Could not open .* through XMLA/i,
   /workspace without a capacity \(Pro\)/i,
 ];
+// The lines that ask the user to sign in: a browser window, or a code for another device.
+const SIGN_IN_ASKED = [/Opening a browser window to sign in/i, /To sign in, open .* and enter the code/i];
 const PROGRESS = /^(Loading|Fetching|Analy[sz]ing|Analy[sz]ed|Checking the license|Reading|Scanning|Writing|Signed in as|Saved)\b/i;
 
 // A stand-in CLI written in Node (the tests use one) is started through node. On Windows a script
@@ -215,6 +217,7 @@ async function pauseBeforeRetry(job) {
   job.code = null;
   job.stdout = "";
   job.stderrLines = [];
+  job.signIn = undefined;
   job.status = "running";
   job.endedAt = undefined;
   job.lastProgress = "Trying once more: the first try hit an error of the Power BI service that usually passes.";
@@ -223,6 +226,11 @@ async function pauseBeforeRetry(job) {
 
 function handleLine(job, line, onLine) {
   job.stderrLines.push(line);
+  // A sign-in the user has to do: job.signIn says so until the CLI prints anything else, which it does once they have signed in.
+  if (line.trim()) {
+    if (SIGN_IN_ASKED.some((r) => r.test(line))) job.signIn ??= { askedAt: Date.now(), line: line.trim(), deviceCode: /enter the code/i.test(line) };
+    else if (job.signIn) job.signIn.done = true;
+  }
   // Once each: the real CLI repeats the device-code line.
   if (ATTENTION.some((r) => r.test(line)) && !job.attention.includes(line.trim())) job.attention.push(line.trim());
   // Every progress line of the real CLI ends with "..." ("Finding the uses in [X]...").

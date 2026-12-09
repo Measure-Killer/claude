@@ -17,7 +17,7 @@ measurekiller-cli.exe  ──►  Power BI Desktop (local) / Power BI service (y
 ## Requirements
 
 - **Windows.** Measure Killer runs on Windows only. On another system every tool answers that it needs a Windows PC.
-- **Measure Killer 3.0.3 or newer**, installed, with a license saved on the PC. A [free trial](https://measurekiller.com/trial) is enough. The free version of Measure Killer alone is not: without a license every analysis stops, and Claude points you to the trial.
+- **Measure Killer 3.0.3 or newer**, installed, with a license saved on the PC. The plugin reads the installed version: a tool that needs a newer Measure Killer says which one, and nothing breaks when Measure Killer is updated first. A [free trial](https://measurekiller.com/trial) is enough. The free version of Measure Killer alone is not: without a license every analysis stops, and Claude points you to the trial.
 - **Node.js 18 or newer** on the `PATH` for Claude Code and Cowork. Claude Desktop brings its own.
 - For anything in the Power BI service: an account that can open the workspace. You sign in yourself, in a browser window, once per session.
 
