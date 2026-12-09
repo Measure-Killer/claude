@@ -7,3 +7,5 @@ LEARNINGS.md
 .claude-plugin/
 .mcp.json
 package-lock.json
+tools/
+*.unsigned.mcpb

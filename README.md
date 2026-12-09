@@ -30,7 +30,7 @@ measurekiller-cli.exe  ──►  Power BI Desktop (local) / Power BI service (y
 /plugin install measure-killer@measure-killer
 ```
 
-**Claude Desktop chat (extension):** double-click `measure-killer.mcpb`, or go to Settings → Extensions → Install extension.
+**Claude Desktop chat (extension):** download [`measure-killer.mcpb`](https://github.com/Measure-Killer/claude/raw/main/measure-killer.mcpb) and double-click it, or go to Settings → Extensions → Install extension. The file is signed by Brunner BI GmbH.
 
 **Any MCP client, from a checkout:**
 
