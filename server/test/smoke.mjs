@@ -162,6 +162,8 @@ const pkg = rootFile("package.json"), plugin = rootFile(".claude-plugin", "plugi
 unit("packaging: one version in package.json, plugin.json, manifest.json and the server", plugin.version === pkg.version && mcpb.version === pkg.version && client.getServerVersion()?.version === pkg.version);
 unit("packaging: plugin.json and manifest.json have the same name, description and settings",
   plugin.name === mcpb.name && plugin.description === mcpb.description && Object.keys(plugin.userConfig).sort().join() === Object.keys(mcpb.user_config).sort().join());
+// Cowork never asks for settings and ignores a server that refers to a setting without a default.
+unit("packaging: every setting of the plugin has a default", Object.values(plugin.userConfig).every((o) => "default" in o));
 const entry = mcp.mcpServers["measure-killer"];
 unit("packaging: the plugin starts the server with node and plain arguments", entry.command === "node" && entry.args.length === 1 && entry.args[0] === "${CLAUDE_PLUGIN_ROOT}/server/index.js");
 unit("packaging: every tool of the server is in manifest.json", tools.join() === mcpb.tools.map((t) => t.name).join());

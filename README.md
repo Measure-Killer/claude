@@ -30,7 +30,7 @@ measurekiller-cli.exe  ──►  Power BI Desktop (local) / Power BI service (y
 /plugin install measure-killer@measure-killer
 ```
 
-**Claude Desktop chat (extension):** download [`measure-killer.mcpb`](https://github.com/Measure-Killer/claude/raw/main/measure-killer.mcpb) and double-click it, or go to Settings → Extensions → Install extension. The file is signed by Brunner BI GmbH.
+**Claude Desktop chat (extension):** download [`measure-killer.mcpb`](https://github.com/Measure-Killer/claude/raw/downloads/measure-killer.mcpb) and double-click it, or go to Settings → Extensions → Install extension. The file is signed by Brunner BI GmbH.
 
 **Any MCP client, from a checkout:**
 
@@ -50,7 +50,7 @@ claude mcp add measure-killer -- node "C:\path\to\measure-killer-connector\serve
 
 ## Tools
 
-All 20 tools are read-only. The first tool that starts with `service_` opens a browser sign-in, and the ones after it use that sign-in again.
+No tool changes anything in Power BI or Fabric. Seventeen of the 20 tools only read. The other three act on your own PC: `license_activate` saves a license, `cancel_job` stops a run, and `service_sign_out` ends the sign-in. The first tool that starts with `service_` opens a browser sign-in, and the ones after it use that sign-in again.
 
 | Tool | What it does | CLI command |
 |---|---|---|
@@ -107,10 +107,20 @@ All three are optional.
 | Path to `measurekiller-cli.exe` | Found through the `MEASUREKILLER_CLI` variable, the registry or the default install folders |
 | Sign in with a device code | Off: a browser window opens on this PC |
 
+## Troubleshooting
+
+- **Start with "Check my access with Measure Killer."** Claude calls `mk_status`, which says whether the installation was found, which version it is and whether a license is saved.
+- **"measurekiller-cli.exe was not found":** install Measure Killer 3.0.3 or newer, or set the path to `measurekiller-cli.exe` in the plugin's settings.
+- **No license (exit code 4):** request a [free trial](https://measurekiller.com/trial) and enter the license key and the signature in the Measure Killer app under License. The steps are in [License keys](https://measurekiller.com/docs/reference/license-keys).
+- **A `service_` run seems to hang:** look for the sign-in window. The second one, "Sign in to your account", can open behind other windows.
+- **"The Power BI service refused the DAX query":** your tenant is not enabled for the DAX INFO functions yet. [Contact us](https://measurekiller.com/contact?topic=support#form) with your tenant ID.
+- **The server does not start in Claude Code or Cowork:** check that `node --version` prints 18 or newer in a terminal.
+- **Anything else:** Measure Killer writes its log to `%APPDATA%\Measure Killer\log\measurekiller.log`, and [support](https://measurekiller.com/contact?topic=support#form) answers within one business day.
+
 ## Privacy, support and security
 
 - Privacy policy: https://measurekiller.com/privacy-policy
-- Documentation: https://measurekiller.com/docs/getting-started/ai-and-the-cli
+- Documentation: this README, and the [Measure Killer command line docs](https://measurekiller.com/docs/getting-started/ai-and-the-cli)
 - Support: https://measurekiller.com/contact?topic=support#form
 - Security reports: gregor@brunner.bi
 
@@ -126,9 +136,7 @@ npm test                              # every tool against server/test/fake-cli.
 node server/test/call.mjs mk_status   # one tool against the real CLI on a Windows PC
 claude plugin validate .              # the plugin and its marketplace file
 claude --plugin-dir . -p "Check my access with Measure Killer"   # load the plugin for one session
-npm run pack                          # regenerates manifest.json and builds measure-killer.mcpb
+npm run pack                          # regenerates manifest.json and builds measure-killer.mcpb (the signed build is on the downloads branch)
 ```
 
 Two packagings share the same `server/` code: the plugin (`.claude-plugin/plugin.json`, `.mcp.json`) for Claude Code and Cowork, and the `.mcpb` (`manifest.json`) for Claude Desktop chat. `package.json` holds the one version number, and `npm test` checks that the three files agree.
-
-The state of the tests against the real CLI is in `LEARNINGS.md`, section 7. What is next is in `HANDOFF.md`.
