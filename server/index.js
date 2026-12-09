@@ -239,8 +239,10 @@ async function run({ label, args, finalize, useRunDir = true, extra, service = f
 
 // A sign-in window opens while the tool call is still running, and the user sees nothing of the call. So a run
 // that waits for a sign-in answers at once, with a text for the user: they may not connect the window with
-// their request. The grace is for a sign-in that passes by itself (an account already signed in in the browser).
-const SIGN_IN_GRACE_MS = Number(process.env.MK_SIGN_IN_GRACE_SECONDS ?? 3) * 1000;
+// their request. It answers half a second after the window opened, also when the sign-in then passes by itself
+// (an account already signed in in the browser: 3 seconds on the PC it was measured on): the window is as
+// unexplained then. MK_SIGN_IN_GRACE_SECONDS makes it wait longer.
+const SIGN_IN_GRACE_MS = Number(process.env.MK_SIGN_IN_GRACE_SECONDS ?? 0.5) * 1000;
 const signInWaiting = (job, now = false) =>
   Boolean(job.signIn && !job.signIn.done && !job.signIn.told && job.status !== "done" && (now || job.signIn.deviceCode || Date.now() - job.signIn.askedAt >= SIGN_IN_GRACE_MS));
 
@@ -249,7 +251,7 @@ function signInText(job) {
     ? " If the semantic model is on a Premium or Fabric capacity, a second window titled 'Sign in to your account' opens after it, outside the browser and sometimes behind other windows: please sign in there as well."
     : "";
   if (job.signIn.deviceCode) return `${job.signIn.line} This sign-in belongs to your request: the analysis goes on by itself once you have entered the code and signed in.${second}`;
-  return `Measure Killer has just opened a sign-in window in your web browser. It belongs to this request: please sign in there with the account you use for Power BI. The analysis goes on by itself as soon as you have signed in.${second}`;
+  return `Measure Killer has just opened a sign-in window in your web browser. It belongs to this request: please sign in there with the account you use for Power BI. If that account is already signed in in the browser, the window passes by itself and you can close it. The analysis goes on by itself as soon as the sign-in is done.${second}`;
 }
 
 /** Waits for the end of a run, up to waitMs, or until it waits for a sign-in the user has not been told about. */
