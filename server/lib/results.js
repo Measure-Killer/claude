@@ -8,7 +8,7 @@ import { setting } from "./settings.js";
 let documentsDir;
 /**
  * The user's Documents folder. On Windows it is often moved (OneDrive, a German "Dokumente"),
- * so <home>\Documents is not it: ask Windows. Falls back to <home>/Documents.
+ * so <home>\Documents is not it: ask Windows for the path of that one folder. Falls back to <home>/Documents.
  */
 function documentsFolder() {
   if (documentsDir) return documentsDir;
@@ -16,7 +16,7 @@ function documentsFolder() {
     try {
       const out = execFileSync(
         "powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('MyDocuments')"],
+        ["-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (New-Object -ComObject WScript.Shell).SpecialFolders('MyDocuments')"],
         { windowsHide: true, timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
       ).trim();
       if (out && path.isAbsolute(out) && existsSync(out)) return (documentsDir = out);
@@ -30,9 +30,9 @@ function documentsFolder() {
 let rootDir;
 export function outputRoot() {
   if (!rootDir) {
-    const set = setting("OUTPUT_DIR");
+    const folder = setting("OUTPUT_DIR");
     // path.resolve also turns the "/" of the manifest default into "\\" on Windows.
-    rootDir = set ? path.resolve(set) : path.join(documentsFolder(), "Measure Killer", "Claude");
+    rootDir = folder ? path.resolve(folder) : path.join(documentsFolder(), "Measure Killer", "Claude");
   }
   mkdirSync(rootDir, { recursive: true });
   return rootDir;

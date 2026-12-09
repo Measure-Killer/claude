@@ -137,4 +137,4 @@ claude plugin validate .              # the plugin and its marketplace file
 claude --plugin-dir . -p "Check my access with Measure Killer"   # load the plugin for one session
 ```
 
-This repository holds the plugin for Claude Code and Cowork: `.claude-plugin/plugin.json`, `.mcp.json` and the server in `server/`. The Claude Desktop extension on the `downloads` branch is built from the same server code and carries the same version number.
+This repository holds the plugin for Claude Code and Cowork: `.claude-plugin/plugin.json`, `.mcp.json` and the server in `server/`. The Claude Desktop extension on the `downloads` branch is built from the same server code.

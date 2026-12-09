@@ -1,6 +1,6 @@
 {
   "name": "measure-killer-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MCP server that lets Claude run the Measure Killer command line on a Windows PC",
   "type": "module",
   "main": "server/index.js",

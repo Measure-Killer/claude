@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Measure Killer connector for Claude: an MCP server over stdio that runs the
 // measurekiller-cli.exe installed on this Windows PC. It ships no Measure Killer
 // code of its own: the user's installation and license do the work.
