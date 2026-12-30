@@ -68,7 +68,7 @@ async function requireCli() {
     );
   throw new Error(
     "measurekiller-cli.exe was not found. It comes with Measure Killer 3.0.3 or newer for Windows (https://measurekiller.com). " +
-      "Install or update Measure Killer, or set 'Path to measurekiller-cli.exe' in the settings of the Measure Killer plugin or extension. Tried: " +
+      "Install or update Measure Killer, or point to it: the MK_CLI_PATH environment variable, or 'Path to measurekiller-cli.exe' in the settings of the Measure Killer extension in Claude Desktop. Tried: " +
       (found.tried.join(", ") || "nothing")
   );
 }

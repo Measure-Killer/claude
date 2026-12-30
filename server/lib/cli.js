@@ -37,7 +37,7 @@ export async function findCli() {
   if (cachedExe && existsSync(cachedExe.exe)) return cachedExe;
   const tried = [];
   const candidates = [
-    { exe: setting("CLI_PATH"), source: "the 'Path to measurekiller-cli.exe' setting" },
+    { exe: setting("CLI_PATH"), source: "the 'Path to measurekiller-cli.exe' setting (MK_CLI_PATH)" },
     { exe: process.env.MEASUREKILLER_CLI, source: "the MEASUREKILLER_CLI variable" },
   ];
   for (const c of candidates) {

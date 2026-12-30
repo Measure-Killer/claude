@@ -2,12 +2,7 @@
   "mcpServers": {
     "measure-killer": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.js"],
-      "env": {
-        "CLAUDE_PLUGIN_OPTION_CLI_PATH": "${user_config.cli_path}",
-        "CLAUDE_PLUGIN_OPTION_OUTPUT_DIR": "${user_config.output_dir}",
-        "CLAUDE_PLUGIN_OPTION_DEVICE_CODE": "${user_config.device_code}"
-      }
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.js"]
     }
   }
 }

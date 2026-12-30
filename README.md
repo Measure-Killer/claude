@@ -91,7 +91,7 @@ Everything runs on your PC. The server itself opens no network connection.
   - `reg.exe query`, to read the install folder of Measure Killer from the registry when the `MEASUREKILLER_CLI` variable is not set.
   - `powershell.exe` with one fixed command, `[Environment]::GetFolderPath('MyDocuments')`, to find your Documents folder for the results.
 - **A second try when the Power BI service stumbles.** The service sometimes answers "Tenant not authorized for cluster" for a workspace and is fine a moment later. A `service_` run that sees this answer runs a second time, once. If the second try sees it again, Claude gets the result with a line that names the workspaces it does not cover.
-- **What Measure Killer connects to:** its license service (license check), and Microsoft's sign-in, Power BI and Fabric endpoints for the `service_` tools. The addresses are listed in `.claude-plugin/plugin.json` under `network.hosts` and in the [network requirements](https://measurekiller.com/docs/getting-started/install#network-requirements). The local tools only talk to Power BI Desktop on your own machine.
+- **What Measure Killer connects to:** its license service (license check), and Microsoft's sign-in, Power BI and Fabric endpoints for the `service_` tools. The addresses are listed in the [network requirements](https://measurekiller.com/docs/getting-started/install#network-requirements). The server of this plugin makes no network call itself. The local tools only talk to Power BI Desktop on your own machine.
 - **Files it writes:** result files (JSON, and an HTML lineage page or a clean TMDL copy when you ask for one) in the results folder, by default `Documents\Measure Killer\Claude`. If your Documents folder syncs to OneDrive, so do these files.
 - **What goes to Claude:** the summaries and whatever Claude reads from the result files. That includes names of workspaces, models, tables, columns and measures, DAX and M code, and error messages. `service_report_usage` saves its detail files, which hold e-mail addresses, only on request.
 - **What it never touches:** your license key and `auth.json` are never read or passed through the server, and it holds no credentials. You sign in to Microsoft yourself, in the browser. The sign-in is kept in the memory of the Measure Killer process only: no token is written to a file, and the server never sees it.
@@ -99,18 +99,21 @@ Everything runs on your PC. The server itself opens no network connection.
 
 ## Settings
 
-All three are optional.
+The plugin works without any setting. All three are optional.
 
-| Setting | Default |
-|---|---|
-| Results folder | `Documents\Measure Killer\Claude` |
-| Path to `measurekiller-cli.exe` | Found through the `MEASUREKILLER_CLI` variable, the registry or the default install folders |
-| Sign in with a device code | Off: a browser window opens on this PC |
+| Setting | Default | Environment variable |
+|---|---|---|
+| Results folder | `Documents\Measure Killer\Claude` | `MK_OUTPUT_DIR` |
+| Path to `measurekiller-cli.exe` | Found through the `MEASUREKILLER_CLI` variable, the registry or the default install folders | `MK_CLI_PATH` |
+| Sign in with a device code | Off: a browser window opens on this PC | `MK_DEVICE_CODE` (`true`) |
+
+- **Claude Desktop extension:** the three settings are in the extension's own settings dialog.
+- **Plugin (Claude Code and Cowork):** set the Windows environment variable, then start Claude again. For example, in PowerShell: `setx MK_OUTPUT_DIR "D:\Measure Killer results"`. The plugin has no settings dialog, because the Claude desktop app does not start a plugin's server that depends on plugin settings.
 
 ## Troubleshooting
 
 - **Start with "Check my access with Measure Killer."** Claude calls `mk_status`, which says whether the installation was found, which version it is and whether a license is saved.
-- **"measurekiller-cli.exe was not found":** install Measure Killer 3.0.3 or newer, or set the path to `measurekiller-cli.exe` in the plugin's settings.
+- **"measurekiller-cli.exe was not found":** install Measure Killer 3.0.3 or newer, or set the path to `measurekiller-cli.exe` (see [Settings](#settings)).
 - **No license (exit code 4):** request a [free trial](https://measurekiller.com/trial) and enter the license key and the signature in the Measure Killer app under License. The steps are in [License keys](https://measurekiller.com/docs/reference/license-keys).
 - **A `service_` run seems to hang:** look for the sign-in window. The second one, "Sign in to your account", can open behind other windows.
 - **"The Power BI service refused the DAX query":** your tenant is not enabled for the DAX INFO functions yet. [Contact us](https://measurekiller.com/contact?topic=support#form) with your tenant ID.
