@@ -1,10 +1,11 @@
+import { execFile, spawn } from 'node:child_process';
+import { existsSync, readdirSync, statSync, mkdirSync, renameSync } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { setting } from './settings.js';
+import { TRIAL_URL, LICENSE_STEPS_URL } from './links.js';
+
 // Finds measurekiller-cli.exe and runs it as a background job.
-import { spawn, execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { setting } from "./settings.js";
-import { TRIAL_URL, LICENSE_STEPS_URL } from "./links.js";
 
 // Measure Killer is a Python program: its output is read as UTF-8. Every run inherits this from the server.
 process.env.PYTHONIOENCODING = "utf-8";
@@ -33,7 +34,7 @@ function regQuery(key, value) {
 let cachedExe = null;
 
 /** Returns { exe, source } or { exe: null, tried: [...] }. */
-export async function findCli() {
+async function findCli() {
   if (cachedExe && existsSync(cachedExe.exe)) return cachedExe;
   const tried = [];
   const candidates = [
@@ -76,7 +77,7 @@ export async function findCli() {
 // What Claude is told when no license is saved. The trial comes first; the license file is for a company
 // that has already bought. A trial arrives as a license key and a signature in an
 // e-mail, not as a file, and neither may pass through the chat.
-export const NO_LICENSE = [
+const NO_LICENSE = [
   "No Measure Killer license is saved on this PC, or the license server did not accept it. No analysis runs without one: the free version of Measure Killer is not enough for these tools.",
   "Say that to the user in one or two sentences, then give these ways, the first as the main one.",
   `1. A free trial: the user requests it at ${TRIAL_URL} and gets a license key and a signature by e-mail. They enter both in the Measure Killer app under License > Enter your license, with the whole signature (it is a long text), and tell you when it is done. The steps are at ${LICENSE_STEPS_URL}`,
@@ -84,7 +85,7 @@ export const NO_LICENSE = [
   "Never ask for a license key or a signature in the chat: these tools cannot enter them. Keep the answer short, and leave out what comes after the license (sign-in, workspaces) until it is saved. When the user says it is done, call mk_status.",
 ].join("\n");
 
-export const EXIT_MEANING = {
+const EXIT_MEANING = {
   0: "The command ran to its end. Read 'missing' before trusting the result.",
   1: "Error. See 'errors' for why. For 'Details are in the log file', read the last lines of %APPDATA%\\Measure Killer\\log\\measurekiller.log.",
   2: "Wrong arguments. Nothing was done.",
@@ -119,7 +120,7 @@ const MAX_JOB_MS = Number(process.env.MK_MAX_JOB_MINUTES || 60) * 60_000;
  * Starts the CLI. `finalize(job)` turns a finished run into the tool's answer.
  * Returns the job; use waitForJob() to wait for it.
  */
-export function startJob({ exe, args, label, runDir, finalize, onLine, retryWhen }) {
+function startJob({ exe, args, label, runDir, finalize, onLine, retryWhen }) {
   const job = {
     id: randomUUID().slice(0, 8),
     label,
@@ -238,11 +239,11 @@ function handleLine(job, line, onLine) {
   onLine?.(line);
 }
 
-export function getJob(id) {
+function getJob(id) {
   return jobs.get(id);
 }
 
-export function cancelJob(id) {
+function cancelJob(id) {
   const job = jobs.get(id);
   if (!job || job.status !== "running") return false;
   job.cancelled = true;
@@ -272,7 +273,7 @@ let shell = null;
 let shellQueue = Promise.resolve();
 
 /** One argument for a line of the shell. Inside single quotes nothing is special; a single quote itself goes in double quotes. */
-export function quoteForShell(arg) {
+function quoteForShell(arg) {
   const s = String(arg);
   if (/[\r\n]/.test(s)) throw new Error("A name or path with a line break cannot be passed to Measure Killer.");
   return s.split("'").map((part) => `'${part}'`).join(`"'"`);
@@ -418,7 +419,7 @@ async function runInShell(job, exe, onLine) {
  * Like startJob, for a 'service' command: it runs in the shell of this session, after the commands before it.
  * The first command opens the sign-in; the ones after it use the same sign-in.
  */
-export function startShellJob({ exe, args, label, runDir, finalize, onLine, retryWhen }) {
+function startShellJob({ exe, args, label, runDir, finalize, onLine, retryWhen }) {
   const job = {
     id: randomUUID().slice(0, 8),
     label,
@@ -460,14 +461,14 @@ export function startShellJob({ exe, args, label, runDir, finalize, onLine, retr
 }
 
 /** Ends the shell of this session, and with it the sign-in. */
-export function endSignIn() {
+function endSignIn() {
   const had = Boolean(shell);
   closeShell();
   return had;
 }
 
 /** Waits up to `ms` for the job. Returns true when it finished. */
-export async function waitForJob(job, ms) {
+async function waitForJob(job, ms) {
   if (job.status === "done") return true;
   let t;
   const timeout = new Promise((r) => (t = setTimeout(() => r(false), ms)));
@@ -477,7 +478,7 @@ export async function waitForJob(job, ms) {
 }
 
 /** Runs a short command to its end (no job), e.g. --version or license check. */
-export function runOnce(exe, args, timeoutMs = 120_000) {
+function runOnce(exe, args, timeoutMs = 120_000) {
   return new Promise((resolve) => {
     execFile(
       ...launch(exe, args),
@@ -489,3 +490,5 @@ export function runOnce(exe, args, timeoutMs = 120_000) {
     );
   });
 }
+
+export { EXIT_MEANING, NO_LICENSE, cancelJob, endSignIn, findCli, getJob, quoteForShell, runOnce, startJob, startShellJob, waitForJob };

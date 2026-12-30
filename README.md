@@ -2,6 +2,8 @@
 
 A plugin that lets Claude clean up Power BI semantic models and trace column lineage. It runs [Measure Killer](https://measurekiller.com) on your Windows PC. Ask Claude what is unused in a Power BI semantic model, which DAX is broken, which best-practice rules a model violates, where a column comes from and where it is used, or how often a report is opened. Claude runs the analysis with the Measure Killer you already have installed and reads the result.
 
+**You need Measure Killer with a license: a paid license or a [free trial](https://measurekiller.com/trial).** The free version of Measure Killer is not enough, because Measure Killer checks the license before every analysis.
+
 The plugin holds a local MCP server (Node, stdio). Each tool starts the `measurekiller-cli.exe` of **your own Measure Killer installation**. The plugin ships no Measure Killer code: your installation, your license (a trial works) and your own Power BI access do the work. It only reads. Nothing in Power BI or Fabric is changed.
 
 ```
@@ -13,6 +15,17 @@ server/index.js (Node, runs on your Windows PC)
       ▼
 measurekiller-cli.exe  ──►  Power BI Desktop (local) / Power BI service (your sign-in)
 ```
+
+## Before the first use: a license
+
+Measure Killer checks its license before every analysis, so the plugin does nothing without one. The license is added once, in the Measure Killer app itself, not in Claude.
+
+1. Install [Measure Killer](https://measurekiller.com/download) 3.0.3 or newer on your Windows PC.
+2. Get a license. A [free trial](https://measurekiller.com/trial) is enough: the license key and its signature come by e-mail.
+3. Open the Measure Killer app once and enter the key and the signature under License. The steps are in [License keys](https://measurekiller.com/docs/reference/license-keys).
+4. Add the plugin and ask Claude: "Check my access with Measure Killer."
+
+A key is never typed into the chat. If your company bought Measure Killer and you have a `license.json` file, Claude can save it for you without the app: give it the path of the file.
 
 ## Requirements
 
@@ -35,7 +48,6 @@ measurekiller-cli.exe  ──►  Power BI Desktop (local) / Power BI service (y
 **Any MCP client, from a checkout:**
 
 ```powershell
-npm ci
 claude mcp add measure-killer -- node "C:\path\to\measure-killer-connector\server\index.js"
 ```
 
@@ -95,7 +107,7 @@ Everything runs on your PC. The server itself opens no network connection.
 - **Files it writes:** result files (JSON, and an HTML lineage page or a clean TMDL copy when you ask for one) in the results folder, by default `Documents\Measure Killer\Claude`. If your Documents folder syncs to OneDrive, so do these files.
 - **What goes to Claude:** the summaries and whatever Claude reads from the result files. That includes names of workspaces, models, tables, columns and measures, DAX and M code, and error messages. `service_report_usage` saves its detail files, which hold e-mail addresses, only on request.
 - **What it never touches:** your license key and `auth.json` are never read or passed through the server, and it holds no credentials. You sign in to Microsoft yourself, in the browser. The sign-in is kept in the memory of the Measure Killer process only: no token is written to a file, and the server never sees it.
-- **Dependencies:** two npm packages, `@modelcontextprotocol/sdk` and `zod`, pinned in `package-lock.json`. Claude Code installs them from the npm registry when you install the plugin, without lifecycle scripts.
+- **Dependencies:** two npm packages, `@modelcontextprotocol/sdk` and `zod`, and the six packages those two need. Their code is shipped with the plugin in `server/vendor/`, one readable file per module, so nothing is downloaded or installed when you add the plugin. The exact versions and the license texts are in [`server/vendor/THIRD-PARTY-LICENSES.md`](server/vendor/THIRD-PARTY-LICENSES.md).
 
 ## Settings
 
@@ -142,10 +154,9 @@ The plugin is under the [MIT License](LICENSE). That covers the code in this rep
 ## Develop
 
 ```powershell
-npm ci
 node server/index.js                  # the server, on standard input and output
 claude plugin validate .              # the plugin and its marketplace file
 claude --plugin-dir . -p "Check my access with Measure Killer"   # load the plugin for one session
 ```
 
-This repository holds the plugin for Claude Code and Cowork: `.claude-plugin/plugin.json`, `.mcp.json` and the server in `server/`. The Claude Desktop extension on the `downloads` branch is built from the same server code.
+This repository holds the plugin for Claude Code and Cowork: `.claude-plugin/plugin.json`, `.mcp.json` and the server in `server/`. The server runs as it is, with Node.js alone: `server/index.js` and `server/lib/` are our code, and `server/vendor/` is the code of the npm packages, written there by a build step. The Claude Desktop extension on the `downloads` branch is built from the same server code.

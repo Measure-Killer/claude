@@ -1,8 +1,8 @@
 {
   "name": "measure-killer",
   "displayName": "Power BI Model Cleanup and Column Lineage",
-  "version": "0.1.9",
-  "description": "Clean up Power BI semantic models and trace column lineage: find unused columns, measures and tables, broken DAX and visuals, best-practice violations and report usage in Power BI and Fabric. Runs Measure Killer on your Windows PC.",
+  "version": "0.1.10",
+  "description": "Clean up Power BI semantic models and trace column lineage: find unused columns, measures and tables, broken DAX and visuals, best-practice violations and report usage in Power BI and Fabric. Runs Measure Killer on your Windows PC. Requires a Measure Killer license: a paid license or a free trial from measurekiller.com/trial.",
   "author": {
     "name": "Brunner BI GmbH",
     "url": "https://measurekiller.com"

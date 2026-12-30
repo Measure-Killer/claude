@@ -11,7 +11,9 @@ const read = {
 };
 
 /** The value of a setting (CLI_PATH, OUTPUT_DIR, DEVICE_CODE), or undefined. An unset one can arrive empty or as its placeholder. */
-export function setting(key) {
+function setting(key) {
   const value = read[key]();
   return value && !value.startsWith("${") ? value : undefined;
 }
+
+export { setting };

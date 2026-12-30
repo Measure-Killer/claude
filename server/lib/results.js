@@ -1,10 +1,11 @@
+import { mkdirSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { setting } from './settings.js';
+import { workaroundApplies } from './version.js';
+
 // Reads the files the CLI saves and turns them into short answers for Claude.
-import { readFileSync, existsSync, readdirSync, statSync, mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import os from "node:os";
-import { execFileSync } from "node:child_process";
-import { setting } from "./settings.js";
-import { workaroundApplies } from "./version.js";
 
 let documentsDir;
 /**
@@ -29,7 +30,7 @@ function documentsFolder() {
 }
 
 let rootDir;
-export function outputRoot() {
+function outputRoot() {
   if (!rootDir) {
     const folder = setting("OUTPUT_DIR");
     // path.resolve also turns the "/" of the manifest default into "\\" on Windows.
@@ -40,7 +41,7 @@ export function outputRoot() {
 }
 
 /** A new folder for one run: <root>/<yyyymmdd-hhmmss>-<label>. Its name is the run_id. */
-export function newRunDir(label) {
+function newRunDir(label) {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -54,14 +55,14 @@ export function newRunDir(label) {
   return { runId: id, dir };
 }
 
-export function runDirOf(runId) {
+function runDirOf(runId) {
   if (!/^[\w.-]+$/.test(runId)) throw new Error(`Not a run_id: ${runId}`);
   const dir = path.join(outputRoot(), runId);
   if (!existsSync(dir)) throw new Error(`No run ${runId} in ${outputRoot()}. Call list_runs.`);
   return dir;
 }
 
-export function listRuns(limit = 20) {
+function listRuns(limit = 20) {
   const root = outputRoot();
   return readdirSync(root, { withFileTypes: true })
     .filter((e) => e.isDirectory())
@@ -72,12 +73,12 @@ export function listRuns(limit = 20) {
     .map((runId) => ({ run_id: runId, files: listFiles(path.join(root, runId)) }));
 }
 
-export function listFiles(dir) {
+function listFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((f) => statSync(path.join(dir, f)).isFile());
 }
 
-export function readJson(file) {
+function readJson(file) {
   if (!existsSync(file)) return undefined;
   let text = readFileSync(file, "utf8");
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
@@ -88,7 +89,7 @@ export function readJson(file) {
 const lc = (v) => (v == null ? "" : String(v).toLowerCase());
 
 /** Distinct objects of a usage table: one row is one use, so drop the duplicates. */
-export function uniqueObjects(rows) {
+function uniqueObjects(rows) {
   const seen = new Map();
   for (const r of rows) {
     const key = [r.schema, r.item_id, r.table, r.name, r.type, r.report_id].map(lc).join("\u0001");
@@ -98,14 +99,14 @@ export function uniqueObjects(rows) {
 }
 
 const OBJECT_FIELDS = ["schema", "table", "name", "type", "is_used", "size", "number_of_uses", "has_broken_dax", "report", "item_name"];
-export function pick(row, fields) {
+function pick(row, fields) {
   const out = {};
   for (const f of fields) if (row[f] != null && row[f] !== "") out[f] = row[f];
   return out;
 }
 
 /** A size as the app writes it: 1000 bytes are a kB. */
-export function sizeText(bytes) {
+function sizeText(bytes) {
   let n = Number(bytes) || 0;
   const units = ["B", "kB", "MB", "GB", "TB"];
   let i = 0;
@@ -122,7 +123,7 @@ const isUsedStatus = (s) => s === "Used" || s === "Referenced";
  * How much of the analyzed item is used: as a size, as a share of the size, and as counts per type.
  * The sizes are those of the columns (a measure has none). Without any size only the counts are returned.
  */
-export function usedShare(rows) {
+function usedShare(rows) {
   if (!Array.isArray(rows) || !rows.length) return undefined;
   let total = 0, used = 0;
   const byType = {};
@@ -155,7 +156,7 @@ export function usedShare(rows) {
 }
 
 /** The items that use at least one object: reports, and models built on the model. First level, from the usage rows. */
-export function usedBy(rows, max = 100) {
+function usedBy(rows, max = 100) {
   if (!Array.isArray(rows)) return undefined;
   const items = new Map();
   for (const r of rows) {
@@ -178,7 +179,7 @@ export function usedBy(rows, max = 100) {
 }
 
 /** Summary of a usage table: counts per is_used and type, and the largest unused objects. */
-export function summarizeUsage(rows, top = 25) {
+function summarizeUsage(rows, top = 25) {
   if (!Array.isArray(rows)) return null;
   const objects = uniqueObjects(rows);
   const byStatus = {};
@@ -220,7 +221,7 @@ export function summarizeUsage(rows, top = 25) {
 const isAutoDate = (o) => /^(LocalDateTable_|DateTableTemplate_)/i.test(String(o.table || "")) || /^Local Date Table$/i.test(String(o.type || ""));
 
 /** The used objects of a small item (a dataflow, a lakehouse): the answer names them without a second call. */
-export function usedObjects(rows, max = 40) {
+function usedObjects(rows, max = 40) {
   if (!Array.isArray(rows)) return undefined;
   const used = uniqueObjects(rows).filter((o) => isUsedStatus(o.is_used) && !isTableType(o.type));
   if (!used.length) return undefined;
@@ -231,7 +232,7 @@ export function usedObjects(rows, max = 40) {
  * Saves every object that is not used as a CSV file a person can open in Excel: plain Unused first.
  * It is the list for removing by hand when no clean TMDL can be written. Returns the number of rows.
  */
-export function writeUnusedCsv(rows, file) {
+function writeUnusedCsv(rows, file) {
   if (!Array.isArray(rows)) return 0;
   const order = { Unused: 0, "Not referenced": 0, "Used by unused": 1 };
   const list = uniqueObjects(rows)
@@ -246,13 +247,13 @@ export function writeUnusedCsv(rows, file) {
   return list.length;
 }
 
-export function summarizeMissing(rows) {
+function summarizeMissing(rows) {
   if (!Array.isArray(rows)) return undefined;
   if (!rows.length) return "nothing. No item failed.";
   return rows.slice(0, 50).map((r) => pick(r, ["status", "item_type", "item_name", "item_id", "workspace_name", "reason"]));
 }
 
-export function summarizeRules(rows) {
+function summarizeRules(rows) {
   if (!Array.isArray(rows)) return undefined;
   const byStatus = {};
   for (const r of rows) byStatus[r.rule_status] = (byStatus[r.rule_status] || 0) + 1;
@@ -264,7 +265,7 @@ export function summarizeRules(rows) {
 }
 
 /** A suggestion text without the words that only mean something in the app ("Right click ...", "Expand to see ..."). */
-export function plainSuggestion(text) {
+function plainSuggestion(text) {
   if (typeof text !== "string" || !workaroundApplies("plain_suggestions")) return text;
   return text
     .replace(/\s*\((?:Right[- ]click|Expand)[^)]*\)/gi, "")
@@ -273,7 +274,7 @@ export function plainSuggestion(text) {
     .trim();
 }
 
-export function summarizeSuggestions(doc, stepsPerKind = 3) {
+function summarizeSuggestions(doc, stepsPerKind = 3) {
   if (!doc || typeof doc !== "object") return undefined;
   const all = doc.suggestion_kinds || [];
   // The order of the file is the order of the app: the first kind is removing what is unused, and the later ones build on it.
@@ -298,7 +299,7 @@ export function summarizeSuggestions(doc, stepsPerKind = 3) {
   };
 }
 
-export function summarizeBrokenDax(doc) {
+function summarizeBrokenDax(doc) {
   if (!doc || typeof doc !== "object") return undefined;
   return { number_of_broken_dax: doc.number_of_broken_dax, broken_dax: (doc.broken_dax || []).slice(0, 30) };
 }
@@ -307,7 +308,7 @@ export function summarizeBrokenDax(doc) {
  * Column lineage file (the app's "Export for AI"): returns the path from the sources to the root(s)
  * and from the root(s) to every use, when a root is set. Else only counts.
  */
-export function summarizeColumnLineage(doc, maxNodes = 150) {
+function summarizeColumnLineage(doc, maxNodes = 150) {
   if (!doc || !doc.nodes) return undefined;
   const nodes = doc.nodes;
   const describe = (id) => {
@@ -345,7 +346,7 @@ export function summarizeColumnLineage(doc, maxNodes = 150) {
  * ('items': a dataflow feeds the model, the model feeds a report) and per pair of tables, queries and
  * report pages ('tables'). 'columns' counts the column-level links between the two.
  */
-export function lineageOverview(doc, maxTables = 150) {
+function lineageOverview(doc, maxTables = 150) {
   const nodes = doc.nodes;
   // A node sits in a group (a source table, a query, a report page), and a group sits in an item.
   const groupOf = (id) => (nodes[id]?.Parent && nodes[nodes[id].Parent] ? nodes[id].Parent : id);
@@ -377,7 +378,7 @@ export function lineageOverview(doc, maxTables = 150) {
  * The lineage of one column or measure, read from the saved lineage of a whole item: no new run.
  * 'object' is Table[Name], [Measure] or a bare name. Returns the summary with roots, or what to ask.
  */
-export function columnLineageOf(doc, object) {
+function columnLineageOf(doc, object) {
   if (!doc?.nodes) return { error: "This run has no column lineage data." };
   const nodes = doc.nodes;
   const m = /^\s*(.*?)\s*\[(.+)\]\s*$/.exec(object);
@@ -403,7 +404,7 @@ export function columnLineageOf(doc, object) {
 }
 
 /** Hints and the lines that say a result is incomplete, from standard error. */
-export function notableLines(stderrLines) {
+function notableLines(stderrLines) {
   const hints = [], warnings = [], errors = [], missing = [];
   let inMissing = false;
   for (const raw of stderrLines) {
@@ -423,7 +424,7 @@ export function notableLines(stderrLines) {
 }
 
 /** Generic filter over an array result file. */
-export function queryRows(rows, { where = {}, search, unique_objects, sort_by, descending = false, columns, limit = 50, offset = 0 }) {
+function queryRows(rows, { where = {}, search, unique_objects, sort_by, descending = false, columns, limit = 50, offset = 0 }) {
   let out = rows;
   if (unique_objects) out = uniqueObjects(out);
   // A column named in another case ("kind" for "Kind") still means that column. Rows can differ in
@@ -461,3 +462,5 @@ export function queryRows(rows, { where = {}, search, unique_objects, sort_by, d
   else page = page.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v != null && v !== "")));
   return { total, offset, returned: page.length, rows: page, columns_available: rows[0] ? Object.keys(rows[0]) : [] };
 }
+
+export { columnLineageOf, lineageOverview, listFiles, listRuns, newRunDir, notableLines, outputRoot, pick, plainSuggestion, queryRows, readJson, runDirOf, sizeText, summarizeBrokenDax, summarizeColumnLineage, summarizeMissing, summarizeRules, summarizeSuggestions, summarizeUsage, uniqueObjects, usedBy, usedObjects, usedShare, writeUnusedCsv };

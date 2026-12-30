@@ -1,20 +1,17 @@
+import { McpServer } from './vendor/@modelcontextprotocol/sdk/dist/esm/server/mcp.js';
+import { StdioServerTransport } from './vendor/@modelcontextprotocol/sdk/dist/esm/server/stdio.js';
+import path from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
+import { setting } from './lib/settings.js';
+import { TRIAL_URL } from './lib/links.js';
+import { TESTED_UP_TO, setCliVersion, tooOldFor, newerThanTested, cliVersion, workaroundApplies } from './lib/version.js';
+import { findCli, runOnce, EXIT_MEANING, getJob, cancelJob, endSignIn, startShellJob, startJob, waitForJob } from './lib/cli.js';
+import { outputRoot, readJson, pick, summarizeRules, usedShare, summarizeUsage, usedObjects, listRuns, runDirOf, listFiles, queryRows, summarizeSuggestions, plainSuggestion, columnLineageOf, newRunDir, summarizeBrokenDax, writeUnusedCsv, usedBy, summarizeColumnLineage, notableLines, summarizeMissing } from './lib/results.js';
+import { enum as _enum, array, boolean, string, number, record, union } from './vendor/zod/v4/classic/schemas.js';
+
 // Measure Killer connector for Claude: an MCP server over stdio that runs the
 // measurekiller-cli.exe installed on this Windows PC. It ships no Measure Killer
 // code of its own: the user's installation and license do the work.
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
-import path from "node:path";
-import { existsSync, readFileSync } from "node:fs";
-import { setting } from "./lib/settings.js";
-import { TRIAL_URL } from "./lib/links.js";
-import { cliVersion, setCliVersion, workaroundApplies, tooOldFor, newerThanTested, TESTED_UP_TO } from "./lib/version.js";
-import { findCli, startJob, startShellJob, endSignIn, waitForJob, getJob, cancelJob, runOnce, EXIT_MEANING } from "./lib/cli.js";
-import {
-  outputRoot, newRunDir, runDirOf, listRuns, listFiles, readJson,
-  summarizeUsage, summarizeMissing, summarizeRules, summarizeSuggestions, summarizeBrokenDax,
-  summarizeColumnLineage, notableLines, queryRows, pick, usedShare, usedBy, usedObjects, writeUnusedCsv, plainSuggestion, columnLineageOf,
-} from "./lib/results.js";
 
 // One version for the plugin, the .mcpb and the server: the one in package.json (the tests check that they agree).
 let VERSION = "0.0.0";
@@ -31,7 +28,7 @@ const ONE_SIGN_IN = process.env.MK_ONE_SIGN_IN !== "false";
 // A service run that hits "Tenant not authorized for cluster" runs a second time. MK_RETRY=false turns that off.
 const RETRY = process.env.MK_RETRY !== "false";
 
-const INSTRUCTIONS = `Measure Killer analyzes Power BI and Fabric: unused columns, measures and tables, best-practice rules, broken DAX and visuals, lineage and report usage. These tools run the Measure Killer command line installed on the user's Windows PC, with the user's own license and access. They only read: nothing in Power BI is changed.
+const INSTRUCTIONS = `Measure Killer analyzes Power BI and Fabric: unused columns, measures and tables, best-practice rules, broken DAX and visuals, lineage and report usage. These tools run the Measure Killer command line installed on the user's Windows PC, with the user's own license and access. Measure Killer needs a license for every analysis: a paid license or a free trial. The free version is not enough. They only read: nothing in Power BI is changed.
 
 Rules:
 - Before a tool whose name starts with service_ (anything in the Power BI service), tell the user that a sign-in window opens in their browser and that they must sign in. For a semantic model on a Premium or Fabric capacity a second sign-in window opens as well: a Microsoft window titled "Sign in to your account", outside the browser. The user signs in once: the service_ calls after the first one use the same sign-in, until service_sign_out, a cancelled run, or an hour without a call. The sign-in is kept in memory only, never in a file.
@@ -297,7 +294,7 @@ async function respond(job, waitMs) {
   return text(job.result, job.code !== 0);
 }
 
-const includeEnum = z.enum(["best_practices", "rules", "suggestions", "broken_dax", "broken_visuals"]);
+const includeEnum = _enum(["best_practices", "rules", "suggestions", "broken_dax", "broken_visuals"]);
 const INCLUDE_FILES = {
   best_practices: ["--best-practices", "best_practices.json"],
   rules: ["--rules", "rules.json"],
@@ -307,15 +304,15 @@ const INCLUDE_FILES = {
 };
 
 const modelAnalysisOptions = {
-  include: z.array(includeEnum).optional().describe("Extra results to save. Default: all of them (they come from the same analysis)."),
-  column_lineage: z.enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default for a semantic model: 'json', so every analysis comes with the lineage of the whole model. 'none' skips it."),
-  lineage_of: z.string().optional().describe("Start the column lineage at one object: Table[Column], Table[Measure], [Measure] or visual:VISUAL_ID."),
-  clean_tmdl_path: z.string().optional().describe("Full path of a folder, .zip or .tmdl to write the model without what nothing uses. Never the definition folder of a PBIP project unless the user asked for exactly that."),
-  allow_overwrite_project_folder: z.boolean().optional().describe("Only true when the user asked to write the clean TMDL into their PBIP project folder."),
-  ignore_rules: z.array(z.string()).optional().describe("rule_id values of best-practice rules to skip, e.g. OBJECTS_WITH_NO_DESCRIPTION."),
+  include: array(includeEnum).optional().describe("Extra results to save. Default: all of them (they come from the same analysis)."),
+  column_lineage: _enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default for a semantic model: 'json', so every analysis comes with the lineage of the whole model. 'none' skips it."),
+  lineage_of: string().optional().describe("Start the column lineage at one object: Table[Column], Table[Measure], [Measure] or visual:VISUAL_ID."),
+  clean_tmdl_path: string().optional().describe("Full path of a folder, .zip or .tmdl to write the model without what nothing uses. Never the definition folder of a PBIP project unless the user asked for exactly that."),
+  allow_overwrite_project_folder: boolean().optional().describe("Only true when the user asked to write the clean TMDL into their PBIP project folder."),
+  ignore_rules: array(string()).optional().describe("rule_id values of best-practice rules to skip, e.g. OBJECTS_WITH_NO_DESCRIPTION."),
 };
 
-const itemColumnLineage = z.enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default none.");
+const itemColumnLineage = _enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default none.");
 
 function modelAnalysisArgs(dir, o) {
   const a = ["--out", fileIn(dir, "usage.json"), "--failed", fileIn(dir, "missing.json")];
@@ -402,8 +399,8 @@ function lineageOffers(r, kind) {
 }
 
 const ws = {
-  workspace: z.string().optional().describe("Workspace name as shown in Power BI."),
-  workspace_id: z.string().optional().describe("Workspace ID. Use it when two workspaces share a name."),
+  workspace: string().optional().describe("Workspace name as shown in Power BI."),
+  workspace_id: string().optional().describe("Workspace ID. Use it when two workspaces share a name."),
 };
 function wsArgs(o) {
   if (o.workspace_id) return ["--workspace-id", o.workspace_id];
@@ -473,7 +470,7 @@ server.registerTool(
   {
     title: "Save a Measure Killer license",
     description: "Saves a Measure Killer license on this PC from a license.json file, which a company gets when it buys Measure Killer. A trial has no file: it comes as a license key and a signature by e-mail, and the user enters those in the Measure Killer app (License > Enter your license), not here. The license server verifies the file first. Ask the user to close the Measure Killer desktop app before, as it writes its own license back. Never ask for a key or a signature in the chat.",
-    inputSchema: { license_file: z.string().describe("Full path of the license.json file.") },
+    inputSchema: { license_file: string().describe("Full path of the license.json file.") },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   safe(async ({ license_file }) => {
@@ -492,7 +489,7 @@ server.registerTool(
   {
     title: "Read the Measure Killer CLI guide",
     description: "The guide of the installed Measure Killer command line (Markdown). Without 'section' it lists the sections. Use it for details these tools leave out: the columns of each table, what a status means, known problems.",
-    inputSchema: { section: z.string().optional().describe("A heading, or part of one, e.g. 'saved tables', 'What is missing', 'service datasource'.") },
+    inputSchema: { section: string().optional().describe("A heading, or part of one, e.g. 'saved tables', 'What is missing', 'service datasource'.") },
     annotations: RO,
   },
   safe(async ({ section }) => {
@@ -546,11 +543,11 @@ server.registerTool(
     description:
       "How much of a model open in Power BI Desktop is used (size and percent), its unused columns, measures and tables, the 'Clean your model' suggestions as a step-by-step guide, best-practice rules, broken DAX and visuals, item and column lineage and, on request, a clean TMDL copy. No sign-in. Pass every report file that uses the model, the model's own .pbix/.pbip included.",
     inputSchema: {
-      model: z.string().optional().describe("Name from local_list_open_files. Not needed when one file is open."),
-      server: z.string().optional().describe("localhost:PORT or the port, when the name is not found."),
-      report_files: z.array(z.string()).optional().describe("Full paths of .pbix, .pbip, .pbit, .rdl or .xlsx files that use the model."),
-      report_folder: z.string().optional().describe("Full path of a folder: every report file directly in it is added."),
-      allow_no_reports: z.boolean().optional().describe("Only true when the user confirmed that no report file should be read. Then everything only a visual uses reads Unused."),
+      model: string().optional().describe("Name from local_list_open_files. Not needed when one file is open."),
+      server: string().optional().describe("localhost:PORT or the port, when the name is not found."),
+      report_files: array(string()).optional().describe("Full paths of .pbix, .pbip, .pbit, .rdl or .xlsx files that use the model."),
+      report_folder: string().optional().describe("Full path of a folder: every report file directly in it is added."),
+      allow_no_reports: boolean().optional().describe("Only true when the user confirmed that no report file should be read. Then everything only a visual uses reads Unused."),
       ...modelAnalysisOptions,
     },
     annotations: RO,
@@ -581,7 +578,7 @@ server.registerTool(
   {
     title: "List Power BI workspaces",
     description: "Lists the workspaces the signed-in user can open, with ID, type and capacity SKU, at most 100 at a time: pass name_contains when the user named a workspace. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again.",
-    inputSchema: { name_contains: z.string().optional().describe("Only workspaces whose name contains this text.") },
+    inputSchema: { name_contains: string().optional().describe("Only workspaces whose name contains this text.") },
     annotations: RO_SERVICE,
   },
   safe(async ({ name_contains }, extra) =>
@@ -608,7 +605,7 @@ server.registerTool(
     description: "Lists the semantic models, reports, paginated reports, dataflows, lakehouses, warehouses and Fabric SQL databases of one workspace, with IDs. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again.",
     inputSchema: {
       ...ws,
-      types: z.array(z.enum(["model", "report", "paginated-report", "dataflow", "lakehouse", "warehouse", "sql-database"])).optional().describe("Only these kinds (faster)."),
+      types: array(_enum(["model", "report", "paginated-report", "dataflow", "lakehouse", "warehouse", "sql-database"])).optional().describe("Only these kinds (faster)."),
     },
     annotations: RO_SERVICE,
   },
@@ -638,8 +635,8 @@ server.registerTool(
       "How much of one semantic model in the Power BI service is used (size and percent), and its unused columns, measures and tables, counting every model and report built on it in every workspace. Also the suggestions as a step-by-step guide, best-practice rules, broken DAX and visuals, item and column lineage, and on request a clean TMDL copy (clean TMDL needs a Premium/Fabric capacity). The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again. For a model on a capacity, a second Microsoft sign-in window can open the first time. Takes minutes.",
     inputSchema: {
       ...ws,
-      name: z.string().optional().describe("Semantic model name."),
-      id: z.string().optional().describe("Semantic model ID."),
+      name: string().optional().describe("Semantic model name."),
+      id: string().optional().describe("Semantic model ID."),
       ...modelAnalysisOptions,
     },
     annotations: RO_SERVICE,
@@ -660,7 +657,7 @@ server.registerTool(
   {
     title: "Check a report's best-practice rules",
     description: "Checks the pages, visuals, filters and bookmarks of one report against Measure Killer's best-practice rules. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again.",
-    inputSchema: { ...ws, name: z.string().optional().describe("Report name."), id: z.string().optional().describe("Report ID.") },
+    inputSchema: { ...ws, name: string().optional().describe("Report name."), id: string().optional().describe("Report ID.") },
     annotations: RO_SERVICE,
   },
   safe(async (o, extra) =>
@@ -692,9 +689,9 @@ server.registerTool(
     description: "Opens, users, page views and average load time per report of one workspace, most opened first. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again. Detail files (one row per open/page view/load, with e-mail addresses) are saved only on request.",
     inputSchema: {
       ...ws,
-      report: z.string().optional().describe("Only reports with this name."),
-      report_id: z.string().optional().describe("Only this report."),
-      save_detail_files: z.boolean().optional().describe("Also save the detail tables (they hold e-mail addresses). Default false."),
+      report: string().optional().describe("Only reports with this name."),
+      report_id: string().optional().describe("Only this report."),
+      save_detail_files: boolean().optional().describe("Also save the detail tables (they hold e-mail addresses). Default false."),
     },
     annotations: RO_SERVICE,
   },
@@ -732,12 +729,12 @@ server.registerTool(
     description:
       "Unused tables, views, queries and columns of one dataflow, lakehouse, warehouse or Fabric SQL database, counting every semantic model and dataflow that reads it, with their reports. Use it for 'can I drop this column?'. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again. For reader models on a capacity, a second Microsoft sign-in window can open the first time. Takes minutes.",
     inputSchema: {
-      kind: z.enum(["dataflow", "lakehouse", "warehouse", "sql-database"]),
+      kind: _enum(["dataflow", "lakehouse", "warehouse", "sql-database"]),
       ...ws,
-      name: z.string().optional(),
-      id: z.string().optional(),
-      column_lineage: z.enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default 'json', so every analysis comes with the lineage of the whole item. 'none' skips it."),
-      lineage_of: z.string().optional().describe("schema.table, schema.table[column] or table for a database; Query[Column] for a dataflow."),
+      name: string().optional(),
+      id: string().optional(),
+      column_lineage: _enum(["none", "json", "html"]).optional().describe("Column-level lineage: 'json' for you to read and print in the chat, 'html' only when the user asks for a web page. Default 'json', so every analysis comes with the lineage of the whole item. 'none' skips it."),
+      lineage_of: string().optional().describe("schema.table, schema.table[column] or table for a database; Query[Column] for a dataflow."),
     },
     annotations: RO_SERVICE,
   },
@@ -779,13 +776,13 @@ server.registerTool(
     description:
       "Which tables and columns of a data source outside the tenant (SQL Server, PostgreSQL, Snowflake, Databricks, ...) the semantic models and dataflows of the named workspaces read, and whether the column they end in is used. Name the workspaces: without any, every workspace is scanned, which can take very long. Server and database not known: analyze one semantic model that reads the source with column_lineage 'json', then query_results on its column_lineage.json with where {\"Kind\":\"Artifact\"}; the row of the source has the database as 'Title' and the server as 'Detail'. A Snowflake warehouse is not in that file: ask the user for it. When nothing in the scanned workspaces reads the source, the run ends as an error that says so.",
     inputSchema: {
-      kind: z.enum(["sql_server", "postgresql", "mysql", "oracle", "bigquery", "snowflake", "databricks", "excel", "csv", "analysis_services"]),
-      server: z.string().optional().describe("As the M code writes it. Needed for every kind but bigquery."),
-      database: z.string().optional().describe("Needed for sql_server, postgresql, mysql, snowflake (the warehouse) and analysis_services."),
-      workspaces: z.array(z.string()).optional(),
-      workspace_ids: z.array(z.string()).optional(),
+      kind: _enum(["sql_server", "postgresql", "mysql", "oracle", "bigquery", "snowflake", "databricks", "excel", "csv", "analysis_services"]),
+      server: string().optional().describe("As the M code writes it. Needed for every kind but bigquery."),
+      database: string().optional().describe("Needed for sql_server, postgresql, mysql, snowflake (the warehouse) and analysis_services."),
+      workspaces: array(string()).optional(),
+      workspace_ids: array(string()).optional(),
       column_lineage: itemColumnLineage,
-      lineage_of: z.string().optional().describe("schema.table or schema.table[column]. Needs column_lineage."),
+      lineage_of: string().optional().describe("schema.table or schema.table[column]. Needs column_lineage."),
     },
     annotations: RO_SERVICE,
   },
@@ -864,12 +861,12 @@ server.registerTool(
     title: "What uses an item",
     description: "Everything downstream of a semantic model, dataflow, lakehouse, warehouse or SQL database: every report, model, dataflow and Fabric item that uses it, on every level, in every workspace the user can open. Loads no model, so it is quick. Optionally saves the lineage graph as a web page. The first service_ call of a session opens a browser sign-in window; later calls use that sign-in again.",
     inputSchema: {
-      item_kind: z.enum(["model", "dataflow", "lakehouse", "warehouse", "sql-database"]),
+      item_kind: _enum(["model", "dataflow", "lakehouse", "warehouse", "sql-database"]),
       ...ws,
-      name: z.string().optional(),
-      id: z.string().optional(),
-      html_page: z.boolean().optional().describe("Also save the lineage graph as a web page for the user."),
-      dark: z.boolean().optional().describe("Dark theme for the page."),
+      name: string().optional(),
+      id: string().optional(),
+      html_page: boolean().optional().describe("Also save the lineage graph as a web page for the user."),
+      dark: boolean().optional().describe("Dark theme for the page."),
     },
     annotations: RO_SERVICE,
   },
@@ -905,7 +902,7 @@ server.registerTool(
   {
     title: "Wait for a running analysis",
     description: "Waits for a run that returned status 'running', up to wait_seconds, then returns its result or its progress.",
-    inputSchema: { job_id: z.string(), wait_seconds: z.number().int().min(1).max(55).optional() },
+    inputSchema: { job_id: string(), wait_seconds: number().int().min(1).max(55).optional() },
     annotations: RO,
   },
   safe(async ({ job_id, wait_seconds }) => {
@@ -920,7 +917,7 @@ server.registerTool(
   {
     title: "Cancel a running analysis",
     description: "Stops a running Measure Killer command, for example when the user does not want to sign in. Stopping a service_ run also ends the sign-in of this session: the next service_ call signs in again.",
-    inputSchema: { job_id: z.string() },
+    inputSchema: { job_id: string() },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
   safe(async ({ job_id }) => text(cancelJob(job_id) ? "Cancelled." : "No running job with that id."))
@@ -942,7 +939,7 @@ server.registerTool(
   {
     title: "List earlier results",
     description: "The latest result folders on this PC (run_id and the files in each).",
-    inputSchema: { limit: z.number().int().min(1).max(100).optional() },
+    inputSchema: { limit: number().int().min(1).max(100).optional() },
     annotations: RO,
   },
   safe(async ({ limit }) => text({ folder: outputRoot(), runs: listRuns(limit || 20) }))
@@ -955,16 +952,16 @@ server.registerTool(
     description:
       "Filters, sorts and pages one result file of a run (usage.json, best_practices.json, rules.json, broken_visuals.json, missing.json, lineage.json, ...). Use it for 'where is X used', the full list of unused objects, or one table's columns. In usage.json one row is one use: set unique_objects for one row per object. In column_lineage.json one row is one node (columns id, Kind, Title, Subtitle, Detail, Status, Parent), e.g. where {\"Kind\":\"Artifact\"} for the sources and items.",
     inputSchema: {
-      run_id: z.string(),
-      file: z.string().describe("File name in the run folder, e.g. usage.json."),
-      where: z.record(z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])).optional().describe('Exact matches, case-insensitive, e.g. {"is_used":"Unused","table":"Sales"} or {"type":["Column","Measure"]}.'),
-      search: z.string().optional().describe("Substring in any text column."),
-      unique_objects: z.boolean().optional(),
-      sort_by: z.string().optional().describe("Column, e.g. size. Ascending unless 'descending' is true."),
-      descending: z.boolean().optional().describe("true: largest or newest first. Default false: ascending."),
-      columns: z.array(z.string()).optional().describe("Columns to return. Default: all non-empty."),
-      limit: z.number().int().min(1).max(500).optional(),
-      offset: z.number().int().min(0).optional(),
+      run_id: string(),
+      file: string().describe("File name in the run folder, e.g. usage.json."),
+      where: record(union([string(), number(), boolean(), array(string())])).optional().describe('Exact matches, case-insensitive, e.g. {"is_used":"Unused","table":"Sales"} or {"type":["Column","Measure"]}.'),
+      search: string().optional().describe("Substring in any text column."),
+      unique_objects: boolean().optional(),
+      sort_by: string().optional().describe("Column, e.g. size. Ascending unless 'descending' is true."),
+      descending: boolean().optional().describe("true: largest or newest first. Default false: ascending."),
+      columns: array(string()).optional().describe("Columns to return. Default: all non-empty."),
+      limit: number().int().min(1).max(500).optional(),
+      offset: number().int().min(0).optional(),
     },
     annotations: RO,
   },
@@ -999,7 +996,7 @@ server.registerTool(
   {
     title: "Steps of the Clean your model suggestions",
     description: "The suggestions of one kind from a run's suggestions.json, each with its steps and savings. Without kind_id: the kinds.",
-    inputSchema: { run_id: z.string(), kind_id: z.string().optional(), limit: z.number().int().min(1).max(100).optional(), offset: z.number().int().min(0).optional() },
+    inputSchema: { run_id: string(), kind_id: string().optional(), limit: number().int().min(1).max(100).optional(), offset: number().int().min(0).optional() },
     annotations: RO,
   },
   safe(async ({ run_id, kind_id, limit = 20, offset = 0 }) => {
@@ -1020,8 +1017,8 @@ server.registerTool(
     title: "Lineage of one column or measure, from a saved run",
     description: "The path of one column or measure from its source to every measure, model and visual that uses it, read from the column lineage a run saved (column_lineage.json). No new analysis and no sign-in. Print the path in the chat. For a run without that file, analyze again with column_lineage 'json'.",
     inputSchema: {
-      run_id: z.string(),
-      object: z.string().describe("Table[Column], Table[Measure], [Measure] or a bare name."),
+      run_id: string(),
+      object: string().describe("Table[Column], Table[Measure], [Measure] or a bare name."),
     },
     annotations: RO,
   },

@@ -1,0 +1,7 @@
+function parseBooleanDef() {
+    return {
+        type: "boolean",
+    };
+}
+
+export { parseBooleanDef };
