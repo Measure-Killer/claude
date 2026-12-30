@@ -117,6 +117,14 @@ All three are optional.
 - **The server does not start in Claude Code or Cowork:** check that `node --version` prints 18 or newer in a terminal.
 - **Anything else:** Measure Killer writes its log to `%APPDATA%\Measure Killer\log\measurekiller.log`, and [support](https://measurekiller.com/contact?topic=support#form) answers within one business day.
 
+## For reviewers
+
+To test the plugin you need a Windows PC with Measure Killer 3.0.3 or newer and a license.
+
+- **License:** request a [free trial](https://measurekiller.com/trial), or write to us through the [contact form](https://measurekiller.com/contact?topic=support#form), and mention the directory review. The license key and the signature come by e-mail, and [License keys](https://measurekiller.com/docs/reference/license-keys) shows where to enter them.
+- **Without a Power BI tenant:** open any `.pbix` file in Power BI Desktop (Microsoft publishes [sample files](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-datasets)) and ask "What is unused in the file I have open in Power BI Desktop?". The `local_` tools, `query_results`, `get_suggestions` and `get_column_lineage` need no sign-in.
+- **With a Power BI tenant:** the `service_` tools sign in with your own account in a browser window and read the workspaces that account can open. If you need an account with sample data for the review, tell us in the same message.
+
 ## Privacy, support and security
 
 - Privacy policy: https://measurekiller.com/privacy-policy
